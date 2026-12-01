@@ -1,0 +1,14 @@
+{
+  "groups": [
+    {"group_id": "G1", "ranks": [0, 1, 2]}
+  ],
+  "ranks": [
+    {"rank": 0, "calls": [
+      {"group_id": "G1", "op": "all_reduce", "dtype": "float32", "numel": 1024}
+    ]},
+    {"rank": 1, "calls": [
+      {"group_id": "G1", "op": "all_reduce", "dtype": "float32", "numel": 1024}
+    ]},
+    {"rank": 2, "calls": []}
+  ]
+}
