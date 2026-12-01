@@ -129,6 +129,29 @@ CROSS_GROUP_DEADLOCK = {
     ],
 }
 
+_SUB = {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8}
+
+
+def _sub_then_global(sub_calls: int, global_numel: int, ranks_total: int = 4) -> dict:
+    """rank0/1 连做 sub_calls 次子组归约后再做一次全局归约，其余 rank 直接等全局归约。"""
+    groups = [
+        {"group_id": "SUB", "ranks": [0, 1]},
+        {"group_id": "GLOBAL", "ranks": list(range(ranks_total))},
+    ]
+    ranks = []
+    for r in range(ranks_total):
+        calls = [dict(_SUB) for _ in range(sub_calls)] if r in (0, 1) else []
+        calls.append({
+            "group_id": "GLOBAL", "op": "all_reduce", "dtype": "float32",
+            "numel": global_numel if r == ranks_total - 1 else 8,
+        })
+        ranks.append({"rank": r, "calls": calls})
+    return {"groups": groups, "ranks": ranks}
+
+
+LONG_SUBGROUP_THEN_GLOBAL = _sub_then_global(sub_calls=20, global_numel=8)
+LONG_SUBGROUP_GLOBAL_MISMATCH = _sub_then_global(sub_calls=12, global_numel=4096)
+
 
 class PrecheckRequest(BaseModel):
     """预检请求：各进程组成员 + 各 rank 按执行顺序排列的阻塞调用清单。"""
@@ -140,6 +163,8 @@ class PrecheckRequest(BaseModel):
                 {"summary": "参数不符：numel 不一致", "value": PARAM_MISMATCH},
                 {"summary": "成员漏调：rank 2 未调用 G1", "value": MISSING_MEMBER},
                 {"summary": "跨组互等：0→1→2→0 等待环，G4 照常完成", "value": CROSS_GROUP_DEADLOCK},
+                {"summary": "长子组清单接通全局归约：20 次子组归约后全局会合", "value": LONG_SUBGROUP_THEN_GLOBAL},
+                {"summary": "长子组清单后全局归约参数不符：numel 不一致", "value": LONG_SUBGROUP_GLOBAL_MISMATCH},
             ]
         }
     )

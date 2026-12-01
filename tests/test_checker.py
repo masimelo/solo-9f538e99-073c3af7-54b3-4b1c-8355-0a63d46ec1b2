@@ -313,3 +313,103 @@ def test_duplicate_group_id_rejected():
 
 def test_healthz():
     assert client.get("/healthz").json() == {"status": "ok"}
+
+
+# ------------------------------------------------------------- 推进语义与规模
+
+def _sub_then_global(ranks_total: int, sub_calls: int, mismatch_global: bool = False):
+    """少数 rank 连做 sub_calls 次子组归约，其余 rank 只等一次全局归约。"""
+    groups = [
+        {"group_id": "SUB", "ranks": [0, 1]},
+        {"group_id": "GLOBAL", "ranks": list(range(ranks_total))},
+    ]
+    ranks = []
+    for r in range(ranks_total):
+        calls = []
+        if r in (0, 1):
+            calls += [{"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8}] * sub_calls
+        numel = 4096 if (mismatch_global and r == ranks_total - 1) else 8
+        calls.append({"group_id": "GLOBAL", "op": "all_reduce", "dtype": "float32", "numel": numel})
+        ranks.append({"rank": r, "calls": calls})
+    return {"groups": groups, "ranks": ranks}
+
+
+def test_long_subgroup_then_global_reduce():
+    """长子组清单后接全局归约：全局会合要等两个 rank 走完子组，但只按调用深度推进。
+
+    rank0/1 的 5000 次子组归约各占一轮（彼此串联）；其余 rank 的首个调用（全局归约）
+    在这些轮次里原地等待，不会被反复空扫。全局归约在第 5000 轮完成。
+    """
+    body = post(_sub_then_global(ranks_total=8, sub_calls=5000)).json()
+    assert body["ok"] is True
+    done = body["completed_calls"]
+    sub = [c for c in done if c["group_id"] == "SUB"]
+    glob = [c for c in done if c["group_id"] == "GLOBAL"]
+    assert len(sub) == 5000 and len(glob) == 1
+    assert [c["round"] for c in sub] == list(range(5000))
+    assert glob[0]["round"] == 5000  # 两个子组 rank 的下一次调用从下一轮起参与
+    assert glob[0]["positions"] == {str(r): (5000 if r in (0, 1) else 0) for r in range(8)}
+
+
+def test_global_reduce_mismatch_after_long_subgroup():
+    """长子组清单接通全局归约，但全局归约参数不符：只报这一处，子组照常完成。"""
+    body = post(_sub_then_global(ranks_total=8, sub_calls=3000, mismatch_global=True)).json()
+    assert body["ok"] is False
+    assert len(body["completed_calls"]) == 3000  # 只完成 3000 次子组；全局归约卡在参数不符
+    issue = body["issues"]["param_mismatch"][0]
+    assert issue["group_id"] == "GLOBAL" and issue["group_call_index"] == 0
+    assert set(issue["mismatched_fields"]) == {"numel"}
+    assert issue["positions"] == {str(r): (3000 if r in (0, 1) else 0) for r in range(8)}
+    assert {s["rank"] for s in body["stuck_ranks"]} == set(range(8))
+    assert all(s["reason"] == "param_mismatch" for s in body["stuck_ranks"])
+
+
+def test_same_round_rendezvous_completes_together():
+    """同一轮开始时已到齐的两个会合在同一轮完成，而不是一个会合占一轮。"""
+    call = lambda g: {"group_id": g, "op": "all_reduce", "dtype": "float32", "numel": 8}
+    payload = {
+        "groups": [{"group_id": "G1", "ranks": [0, 1]}, {"group_id": "G2", "ranks": [2, 3]}],
+        "ranks": [
+            {"rank": 0, "calls": [call("G1")]},
+            {"rank": 1, "calls": [call("G1")]},
+            {"rank": 2, "calls": [call("G2")]},
+            {"rank": 3, "calls": [call("G2")]},
+        ],
+    }
+    done = post(payload).json()["completed_calls"]
+    assert [c["round"] for c in done] == [0, 0]
+
+
+def test_one_stuck_group_does_not_stop_other_groups():
+    """G1 卡在参数不符；G2 后续多个会合照常逐轮完成。"""
+    call = lambda g, n: {"group_id": g, "op": "all_reduce", "dtype": "float32", "numel": n}
+    payload = {
+        "groups": [{"group_id": "G1", "ranks": [0, 1]}, {"group_id": "G2", "ranks": [2, 3]}],
+        "ranks": [
+            {"rank": 0, "calls": [call("G1", 8)]},
+            {"rank": 1, "calls": [call("G1", 16)]},
+            {"rank": 2, "calls": [call("G2", 8)] * 3},
+            {"rank": 3, "calls": [call("G2", 8)] * 3},
+        ],
+    }
+    body = post(payload).json()
+    assert body["ok"] is False
+    assert [c["round"] for c in body["completed_calls"]] == [0, 1, 2]
+    assert len(body["issues"]["param_mismatch"]) == 1
+
+
+def test_deep_wait_cycle_not_limited_by_recursion_depth():
+    """上千 rank 的等待环：迭代版环检测不受 Python 递归深度限制。"""
+    n = 300
+    call = lambda g: {"group_id": g, "op": "all_reduce", "dtype": "float32", "numel": 8}
+    payload = {
+        "groups": [{"group_id": f"G{i}", "ranks": [i, (i + 1) % n]} for i in range(n)],
+        "ranks": [
+            {"rank": i, "calls": [call(f"G{i}"), call(f"G{(i - 1) % n}")]}
+            for i in range(n)
+        ],
+    }
+    body = post(payload).json()
+    assert len(body["issues"]["deadlock_cycles"]) == 1
+    assert body["issues"]["deadlock_cycles"][0]["ranks_in_cycle"] == list(range(n))
+    assert len(body["issues"]["deadlock_cycles"][0]["cycle"]) == n

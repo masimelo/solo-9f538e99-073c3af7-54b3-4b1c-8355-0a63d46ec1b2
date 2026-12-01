@@ -1,0 +1,60 @@
+{
+  "groups": [
+    {"group_id": "SUB", "ranks": [0, 1]},
+    {"group_id": "GLOBAL", "ranks": [0, 1, 2, 3]}
+  ],
+  "ranks": [
+    {"rank": 0, "calls": [
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "GLOBAL", "op": "all_reduce", "dtype": "float32", "numel": 8}
+    ]},
+    {"rank": 1, "calls": [
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "SUB", "op": "all_reduce", "dtype": "float32", "numel": 8},
+      {"group_id": "GLOBAL", "op": "all_reduce", "dtype": "float32", "numel": 8}
+    ]},
+    {"rank": 2, "calls": [
+      {"group_id": "GLOBAL", "op": "all_reduce", "dtype": "float32", "numel": 8}
+    ]},
+    {"rank": 3, "calls": [
+      {"group_id": "GLOBAL", "op": "all_reduce", "dtype": "float32", "numel": 8}
+    ]}
+  ]
+}

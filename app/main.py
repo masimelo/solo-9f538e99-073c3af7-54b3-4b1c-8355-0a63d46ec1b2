@@ -1,6 +1,8 @@
 """FastAPI 入口：POST /precheck 做开跑前预检，/docs 里可直接试跑样例。"""
 from __future__ import annotations
 
+from collections import Counter
+
 from fastapi import FastAPI, HTTPException
 
 from .checker import run_precheck
@@ -33,7 +35,7 @@ def precheck(req: PrecheckRequest) -> dict:
 def _validate(req: PrecheckRequest) -> None:
     """业务规则校验（模式校验之外的部分）。"""
     ids = [g.group_id for g in req.groups]
-    dup = sorted({i for i in ids if ids.count(i) > 1})
+    dup = sorted({i for i, n in Counter(ids).items() if n > 1})
     if dup:
         raise HTTPException(400, f"group_id 重复: {dup}")
     members = {g.group_id: set(g.ranks) for g in req.groups}

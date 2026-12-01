@@ -10,8 +10,11 @@
 - **同组按调用次序配对**：各成员对某组的第 k 次调用配成同一个会合（rendezvous）。
 - **完成条件**：组成员全部到齐，且 `op` / `dtype` / `numel` 一致；`broadcast` 的
   `src` 也须一致。
-- **阻塞语义**：每个 rank 完成当前调用才能推进到下一个。
-- **组间互不影响**：某组卡住时，其余能完成的调用照常核完（按轮推进，直到没有进展）。
+- **阻塞语义**：每个 rank 完成当前调用才能推进到下一个。同一轮开始时已到齐且参数一致的
+  会合在该轮一起完成，各 rank 的下一次调用从下一轮起参与。
+- **组间互不影响**：某组卡住时，其余只要还能会合的组就继续推进（直到没有进展）。
+- **推进开销**：按 `(组, 组内第 k 次)` 建立会合索引并按依赖关系推进，复杂度随组成员总数和
+  各 rank 调用总数近线性增长；少数 rank 连做几千次子组归约时，其余 rank 不会被逐轮空扫。
 - **卡住分类**（互斥的三类问题 + 每个 stuck rank 的原因）：
   - `param_mismatch`：全员到齐但参数不符，回包给出不一致字段及每个 rank 的取值；
   - `missing_member_calls`：成员漏调——某成员提交的清单里根本没有这次调用；
@@ -25,15 +28,16 @@ docker compose up --build
 # 服务起在 http://localhost:8000 ，交互文档在 http://localhost:8000/docs
 ```
 
-`/docs` 里 `POST /precheck` 的请求体自带 4 个可选样例（正常交错 / 参数不符 /
-成员漏调 / 跨组互等），选中即可直接 Try it out。
+`/docs` 里 `POST /precheck` 的请求体自带 6 个可选样例（正常交错 / 参数不符 /
+成员漏调 / 跨组互等 / 长子组清单接通全局归约 / 长子组清单后全局归约参数不符），
+选中即可直接 Try it out。
 
 ## 可直接试的样例
 
 服务启动后：
 
 ```bash
-./examples/run_samples.sh            # 依次提交 examples/ 下 4 个样例
+./examples/run_samples.sh            # 依次提交 examples/ 下全部样例
 # 或单独提交：
 curl -sX POST localhost:8000/precheck -H 'Content-Type: application/json' \
   --data @examples/04_cross_group_deadlock.json | python3 -m json.tool
@@ -82,7 +86,7 @@ curl -sX POST localhost:8000/precheck -H 'Content-Type: application/json' \
 ```bash
 pip install -r requirements-dev.txt
 uvicorn app.main:app --reload        # 本地起服务
-pytest tests/ -q                     # 17 个用例
+pytest tests/ -q                     # 22 个用例
 ```
 
 ## 目录结构
@@ -90,9 +94,9 @@ pytest tests/ -q                     # 17 个用例
 ```
 app/
   main.py      # FastAPI 入口与业务校验
-  checker.py   # 模拟执行 + 卡住分类 + 等待环检测
+  checker.py   # 按会合索引推进 + 卡住分类 + 迭代版等待环检测
   models.py    # 请求/响应模型与 /docs 样例
-examples/      # 4 个可直接提交的样例 + run_samples.sh
+examples/      # 6 个可直接提交的样例 + run_samples.sh
 tests/         # pytest 用例
 Dockerfile / docker-compose.yml
 ```
